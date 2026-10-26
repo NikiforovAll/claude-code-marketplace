@@ -386,7 +386,7 @@ body {
 
 .tree-expand-toggle {
   padding: 4px 12px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
   cursor: pointer;
   text-transform: uppercase;
@@ -431,7 +431,7 @@ body {
   background: var(--bg-hover);
 }
 .tree-row.selected {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-deep));
   border-left-color: var(--accent);
 }
 .tree-row.focused {
@@ -487,13 +487,14 @@ body {
   flex-shrink: 0;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  font-weight: 600;
 }
 .version {
   font-size: 11px;
-  color: var(--accent);
-  background: var(--accent-dim);
-  padding: 1px 5px;
+  color: var(--text-tertiary);
+  border: 1px solid var(--border);
+  padding: 0 5px;
   border-radius: 3px;
   margin-left: 6px;
   font-family: var(--mono);
@@ -531,14 +532,15 @@ body {
 
 .scope-toggles {
   display: flex;
-  gap: 3px;
+  gap: 4px;
+  margin-left: 6px;
   flex-shrink: 0;
 }
 .scope-toggle {
-  width: 20px;
-  height: 16px;
+  width: 22px;
+  height: 18px;
   border-radius: 3px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -553,67 +555,34 @@ body {
 }
 
 .scope-toggle.user {
-  border-color: rgba(196, 149, 106, 0.4);
-  color: rgba(196, 149, 106, 0.5);
+  --scope-ink: var(--scope-user);
 }
-.scope-toggle.user.active {
-  background: var(--scope-user-dim);
-  color: var(--scope-user);
-  border-color: var(--scope-user);
-}
-.scope-toggle.user.disabled {
-  background: transparent;
-  color: var(--scope-user);
-  border-color: var(--scope-user);
-}
-
 .scope-toggle.project {
-  border-color: rgba(122, 181, 160, 0.4);
-  color: rgba(122, 181, 160, 0.5);
+  --scope-ink: var(--scope-project);
 }
-.scope-toggle.project.active {
-  background: var(--scope-project-dim);
-  color: var(--scope-project);
-  border-color: var(--scope-project);
-}
-.scope-toggle.project.disabled {
-  background: transparent;
-  color: var(--scope-project);
-  border-color: var(--scope-project);
-}
-
 .scope-toggle.local {
-  border-color: rgba(138, 155, 181, 0.4);
-  color: rgba(138, 155, 181, 0.5);
+  --scope-ink: var(--scope-local);
 }
-.scope-toggle.local.active {
-  background: var(--scope-local-dim);
-  color: var(--scope-local);
-  border-color: var(--scope-local);
+.scope-toggle {
+  color: var(--text-muted);
+  border-color: color-mix(in srgb, var(--text-muted) 60%, transparent);
 }
-.scope-toggle.local.disabled {
-  background: transparent;
-  color: var(--scope-local);
-  border-color: var(--scope-local);
+.scope-toggle.active {
+  background: color-mix(in srgb, var(--scope-ink) 24%, var(--bg-deep));
+  border-color: var(--scope-ink);
+  color: var(--scope-ink);
 }
 .scope-toggle.disabled {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: var(--scope-ink);
   text-decoration: line-through;
   text-decoration-thickness: 1px;
-  opacity: 0.75;
 }
-
-/* Light theme: boost inactive scope contrast further */
-body.light .scope-toggle.user {
-  border-color: rgba(138, 112, 85, 0.4);
-  color: rgba(138, 112, 85, 0.5);
-}
-body.light .scope-toggle.project {
-  border-color: rgba(77, 138, 114, 0.5);
-  color: rgba(77, 138, 114, 0.6);
-}
-body.light .scope-toggle.local {
-  border-color: rgba(107, 125, 150, 0.4);
-  color: rgba(107, 125, 150, 0.5);
+/* Light scope hues are mid-tone: darken the letter so it holds 4.5:1 on the tint. */
+body.light .scope-toggle.active {
+  background: color-mix(in srgb, var(--scope-ink) 20%, var(--bg-deep));
+  color: color-mix(in srgb, var(--scope-ink) 62%, #000);
 }
 
 /* === BADGES === */
@@ -621,7 +590,7 @@ body.light .scope-toggle.local {
 .badge {
   padding: 1px 7px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   flex-shrink: 0;
   text-transform: uppercase;
@@ -649,6 +618,19 @@ body.light .scope-toggle.local {
 .badge-virtual {
   background: var(--plan-dim);
   color: var(--plan);
+}
+/* Status hues sit near 3:1 on their tint in light mode; mix in the primary ink for 4.5:1. */
+body.light .badge-github {
+  color: color-mix(in srgb, var(--accent-text) 75%, var(--text-primary));
+}
+body.light .badge-directory {
+  color: color-mix(in srgb, var(--warning) 55%, var(--text-primary));
+}
+body.light .badge-org {
+  color: color-mix(in srgb, var(--success) 65%, var(--text-primary));
+}
+body.light .badge-virtual {
+  color: color-mix(in srgb, var(--plan) 65%, var(--text-primary));
 }
 
 /* === UPDATE INDICATORS === */
@@ -685,7 +667,7 @@ body.light .scope-toggle.local {
 }
 
 .badge-count {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
   flex-shrink: 0;
 }
@@ -702,6 +684,13 @@ body.light .scope-toggle.local {
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  position: relative;
+}
+/* A 24px hit area without making the sticky marketplace row taller. */
+.mkt-info-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 .mkt-info-btn:hover {
   color: var(--accent);
@@ -758,6 +747,7 @@ body.light .scope-toggle.local {
   text-overflow: ellipsis;
   min-width: 0;
   flex: 1 1 0;
+  margin-left: 4px;
 }
 
 /* === COMPONENT ROWS === */
@@ -882,7 +872,7 @@ body.light .scope-toggle.local {
   margin-bottom: 20px;
 }
 .detail-section h4 {
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-muted);
@@ -905,7 +895,7 @@ body.light .scope-toggle.local {
   margin-bottom: 4px;
 }
 .detail-meta-item {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -919,7 +909,7 @@ body.light .scope-toggle.local {
   margin-top: 8px;
 }
 .meta-tag {
-  font-size: 9px;
+  font-size: 11px;
   padding: 2px 8px;
   border-radius: 10px;
   border: 1px solid var(--border);
@@ -927,11 +917,11 @@ body.light .scope-toggle.local {
   letter-spacing: 0.02em;
 }
 .meta-chip {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 .meta-link {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
   text-decoration: none;
   overflow: hidden;
@@ -968,10 +958,19 @@ body.light .scope-toggle.local {
 .scope-matrix-label {
   width: 60px;
   font-weight: 700;
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   flex-shrink: 0;
+}
+body.light .scope-matrix-label.user {
+  color: color-mix(in srgb, var(--scope-user) 78%, #000);
+}
+body.light .scope-matrix-label.project {
+  color: color-mix(in srgb, var(--scope-project) 78%, #000);
+}
+body.light .scope-matrix-label.local {
+  color: color-mix(in srgb, var(--scope-local) 78%, #000);
 }
 .scope-matrix-label.user {
   color: var(--scope-user);
@@ -998,7 +997,7 @@ body.light .scope-toggle.local {
 .action-btn {
   padding: 4px 10px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   border: 1px solid var(--border);
@@ -1021,6 +1020,13 @@ body.light .scope-toggle.local {
 .action-btn.primary {
   background: var(--accent);
   border-color: var(--accent);
+  color: var(--bg-deep);
+  font-weight: 700;
+}
+/* White on the bright accent is about 3:1; the darker accent-text fill holds 4.5:1. */
+body.light .action-btn.primary {
+  background: var(--accent-text);
+  border-color: var(--accent-text);
   color: #fff;
 }
 .action-btn.primary:hover {
@@ -1128,9 +1134,9 @@ body.light .scope-toggle.local {
   gap: 8px;
   padding: 6px 10px;
   font-size: 12px;
-  color: var(--accent);
+  color: var(--accent-text);
   cursor: pointer;
-  border: 1px dashed var(--border);
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg-deep);
   transition:
@@ -1206,6 +1212,12 @@ body.light .scope-toggle.local {
 }
 .modal-overlay.open {
   display: flex;
+}
+body.light .modal-overlay {
+  background: rgba(20, 20, 20, 0.35);
+}
+body.light .modal {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 .modal {
   background: var(--bg-surface);
@@ -1711,7 +1723,7 @@ kbd {
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   cursor: pointer;
   white-space: nowrap;
@@ -1723,7 +1735,8 @@ kbd {
 }
 .content-tree-item.active {
   background: var(--bg-hover);
-  color: var(--accent);
+  color: var(--text-primary);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 .content-tree-item .icon {
   width: 16px;

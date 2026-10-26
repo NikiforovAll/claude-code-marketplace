@@ -2201,6 +2201,7 @@ const SHORTCUT_PAIRS = [
         { keys: ['L', '→'], label: 'Expand marketplace' },
         { keys: ['H', '←'], label: 'Collapse / go to parent' },
         { keys: ['Enter', 'Space'], label: 'Select / toggle' },
+        { keys: ['Esc'], label: 'Close panel / blur input' },
       ],
     },
     {
@@ -2212,7 +2213,6 @@ const SHORTCUT_PAIRS = [
         { keys: ['Ctrl', 'P'], label: 'Previous match, while typing', combo: true },
         { keys: ['Enter'], label: 'Clear search, keep the match focused' },
         { keys: ['S'], label: 'Focus scope filter' },
-        { keys: ['Esc'], label: 'Close panel / blur input' },
       ],
     },
   ],
