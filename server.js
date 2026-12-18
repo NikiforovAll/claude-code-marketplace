@@ -520,6 +520,12 @@ function loadMarketplaces() {
 
 const VIRTUAL_PREFIX = '_custom/';
 const SCOPE_LABELS = { user: 'User Customizations', project: 'Project Customizations' };
+
+function displayDir(dir) {
+  const rel = path.relative(os.homedir(), dir);
+  const shown = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? `~/${rel}` : dir;
+  return `${toUnixPath(shown)}/`;
+}
 const EMPTY_SCOPE = { installed: false, enabled: false, version: null, installPath: null };
 
 // Claude Code syncs the skills turned on for the claude.ai account to
@@ -625,7 +631,7 @@ function scanCustomizations(basePath, scope) {
     plugins: [{
       name: label,
       fullId: `${VIRTUAL_PREFIX}${scope}`,
-      description: `Custom skills, commands, agents, hooks, and servers from ${scope === 'user' ? '~/.claude/' : '.claude/'}`,
+      description: `Custom skills, commands, agents, hooks, and servers from ${scope === 'user' ? displayDir(basePath) : '.claude/'}`,
       source: '',
       version: null,
       isInstalled: true,

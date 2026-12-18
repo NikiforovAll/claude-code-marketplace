@@ -122,6 +122,12 @@ describe('org marketplaces synced from claude.ai', () => {
     assert.equal(res.status, 200);
     assert.match((await res.json()).content, /pptx/);
   });
+
+  it('names the config dir in the user customizations description', () => {
+    const user = marketplaces.flatMap((m) => m.plugins).find((p) => p.fullId === '_custom/user');
+    assert.ok(user.description.endsWith(`/${path.basename(dir)}/`), user.description);
+    assert.ok(!user.description.includes('~/.claude/'), user.description);
+  });
 });
 
 describe('org marketplaces without known_marketplaces.json', () => {
