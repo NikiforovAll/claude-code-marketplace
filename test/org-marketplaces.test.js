@@ -41,9 +41,7 @@ function makeConfigDir({ known = true } = {}) {
 function startServer(dir) {
   const env = {
     ...process.env,
-    CCM_BUILTIN_PROBE_SCRIPT: path.join(__dirname, 'fixtures', 'fake-claude.js'),
-    CCM_BUILTIN_CACHE_DIR: dir,
-    FAKE_CLAUDE_MODE: 'exit',
+    CCM_CLAUDE_SCRIPT: path.join(__dirname, 'fixtures', 'fake-claude.js'),
   };
   delete env.HUB_SDK_SERVER;
   delete env.CLAUDE_CONFIG_DIR;

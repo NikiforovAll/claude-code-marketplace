@@ -572,6 +572,12 @@ body {
   border-color: var(--scope-ink);
   color: var(--scope-ink);
 }
+.scope-toggle.locked {
+  cursor: default;
+}
+.scope-toggle.locked:hover {
+  transform: none;
+}
 .scope-toggle.disabled {
   background: transparent;
   color: var(--text-secondary);
@@ -736,6 +742,21 @@ body.light .badge-virtual {
 }
 .tree-children.open {
   display: block;
+}
+
+.tree-category,
+.tree-note {
+  padding: 8px 16px 4px 62px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+.tree-category {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tree-note {
+  padding-bottom: 10px;
 }
 
 .tree-desc-inline {
@@ -1102,18 +1123,6 @@ body.light .action-btn.primary {
 .detail-comp-item.disabled:hover {
   background: none;
   color: var(--text-tertiary);
-}
-.detail-comp-item.described {
-  flex-wrap: wrap;
-}
-.detail-comp-item.disabled.described {
-  opacity: 1;
-}
-.comp-desc {
-  flex-basis: 100%;
-  padding-left: 22px;
-  color: var(--text-dim);
-  line-height: 1.45;
 }
 /* after the hover and disabled rules: equal specificity, so source order decides */
 .detail-comp-item.search-hit {

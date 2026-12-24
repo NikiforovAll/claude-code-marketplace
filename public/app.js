@@ -60,6 +60,7 @@ const ICONS = {
   ),
   folder: SVG('<path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>'),
   file: SVG('<path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/>'),
+  lock: SVG('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>'),
   gear: SVG(
     '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
   ),
@@ -349,6 +350,7 @@ async function loadData() {
     componentCache = {};
     const [res, usageRes] = await Promise.all([fetch('/api/marketplaces'), fetch('/api/skill-usage')]);
     marketplaces = await res.json();
+    if (res.headers.get('X-Builtins-Pending')) loadPendingBuiltins();
     const usage = await usageRes.json();
     skillUsage = usage.skills || {};
     pluginUsageData = usage.plugins || {};
@@ -381,6 +383,19 @@ async function loadData() {
     document.getElementById('treeContainer').innerHTML =
       `<div class="loading" style="color:var(--error)">Failed to load: ${err.message}</div>`;
   }
+}
+
+// The server lists the built-ins through the claude CLI after it starts, so the first
+// page load can come before the answer.
+async function loadPendingBuiltins() {
+  try {
+    const res = await fetch('/api/builtins');
+    if (!res.ok) return;
+    const builtins = await res.json();
+    marketplaces = [...marketplaces.filter((m) => !m.isBuiltin), ...builtins];
+    renderTree();
+    if (findPlugin(selectedPluginId)?.isBuiltin) showDetail(selectedPluginId);
+  } catch {}
 }
 
 async function refresh() {
@@ -620,8 +635,17 @@ function renderTree() {
     </div>`;
 
     html += `<div class="tree-children${mExpanded ? ' open' : ''}" id="children_m_${mid}">`;
+    let category = null;
     for (const p of plugins) {
+      const own = p.metadata?.category || 'Other';
+      if (m.isBuiltin && own !== category) {
+        category = own;
+        html += `<div class="tree-category">${esc(category)}</div>`;
+      }
       html += renderPluginRow(p);
+    }
+    if (m.isBuiltin && !searchFilter) {
+      html += '<div class="tree-note">Some built-ins show only in /plugin, in a Claude Code session</div>';
     }
     html += `</div>`;
   }
@@ -659,7 +683,7 @@ function renderPluginRow(p) {
     ${heat.pill}
     <span class="tree-indent" style="width:40px"></span>
     <span class="tree-icon">${icon}</span>
-    <span class="tree-label">${hl(p.name)} ${ver} ${updateIndicator}</span>
+    <span class="tree-label">${hl(p.displayName || p.name)} ${ver} ${updateIndicator}</span>
     ${desc}
     ${summary}
     ${scopes}
@@ -804,7 +828,14 @@ function toggleHeatmap() {
   refreshHeatViews();
 }
 
+function lockText(plugin) {
+  return plugin.isEnabled ? 'Required by your organization' : 'Turned off by your organization';
+}
+
 function renderScopeToggles(plugin) {
+  if (plugin.isLocked) {
+    return `<div class="scope-toggles"><div class="scope-toggle locked" title="${esc(lockText(plugin))}">${ICONS.lock}</div></div>`;
+  }
   const scopes = Object.keys(plugin.scopeDetails);
   const toggles = scopes
     .map((s) => {
@@ -889,13 +920,13 @@ async function showDetail(pluginId) {
     : `<div class="detail-meta-row">
         <span class="detail-meta-item">from ${esc(mName)}</span>
         ${sourceBadge(marketplace?.source?.type)}
-        ${plugin.isBuiltin ? '<span class="detail-meta-item">Ships with Claude Code</span>' : plugin.isManaged ? '<span class="detail-meta-item">Managed by your organization</span>' : ''}
+        ${plugin.isBuiltin ? `<span class="detail-meta-item">Ships with Claude Code</span><span class="detail-meta-item">${hl(plugin.name)}</span>` : plugin.isManaged ? '<span class="detail-meta-item">Managed by your organization</span>' : ''}
       </div>
       ${plugin.shadowedBy ? `<div class="detail-meta-row"><span class="detail-meta-item">Not loaded: ${esc(plugin.shadowedBy)} has the same name and takes precedence</span></div>` : ''}`;
 
   panel.innerHTML = `
     <div class="detail-header">
-      <h3>${headerIcon} <span class="hl-fit">${hl(plugin.name)}</span> ${plugin.version ? `<span class="version">v${esc(plugin.version)}</span>` : ''}</h3>
+      <h3>${headerIcon} <span class="hl-fit">${hl(plugin.displayName || plugin.name)}</span> ${plugin.version ? `<span class="version">v${esc(plugin.version)}</span>` : ''}</h3>
       <div class="detail-header-actions">
         ${detailHeaderBtns(plugin._pluginDir, plugin._originDir, { pluginId: plugin.fullId })}
         <button class="detail-close" onclick="closeDetail()">\u2715</button>
@@ -904,7 +935,7 @@ async function showDetail(pluginId) {
     <div class="detail-body">
       ${updateBanner}
       <div class="detail-section">
-        <p class="detail-desc">${plugin.description ? hl(plugin.description) : 'No description'}</p>
+        <p class="detail-desc" id="detailDesc">${plugin.description ? hl(plugin.description) : 'No description'}</p>
         ${metaRow}
         ${renderPluginMetadata(plugin)}
       </div>
@@ -917,6 +948,9 @@ async function showDetail(pluginId) {
   `;
 
   const comps = (await fetchComponents(pluginId)) || plugin.components || {};
+  if (selectedPluginId !== pluginId) return;
+  const desc = document.getElementById('detailDesc');
+  if (desc && comps._description) desc.innerHTML = hl(comps._description);
   const hasDirAccess = !!comps._pluginDir;
   const el = document.getElementById('detailComponents');
   if (el) {
@@ -954,7 +988,10 @@ function renderScopeMatrix(plugin) {
         ? ''
         : `<button class="action-btn danger" onclick="runAction('uninstall', '${escAttrJs(plugin.fullId)}', '${s}')">Remove</button>`;
 
-      if (d.installed && d.enabled) {
+      if (plugin.isLocked) {
+        status = `${d.enabled ? 'Enabled' : 'Disabled'} \u00B7 ${lockText(plugin)}`;
+        actions = '';
+      } else if (d.installed && d.enabled) {
         status = `Enabled${d.version ? ` \u00B7 v${esc(d.version)}` : ''}`;
         actions = `
         <button class="action-btn" onclick="runAction('disable', '${escAttrJs(plugin.fullId)}', '${s}')">Disable</button>
@@ -1066,13 +1103,11 @@ function renderDetailComponents(pluginId, comps, hasDirAccess) {
             const isFolder = type === 'skills' || type === 'agentSkills' || type === 'syncedSkills';
             const label = compItemLabel(type, name, names.length);
             const hit = compHits && compMatchesSearch(label) ? ' search-hit' : '';
-            const about = comps._descriptions?.[type]?.[name];
-            html += `<div class="detail-comp-item${cls}${about ? ' described' : ''}${hit}"${click}>
+            html += `<div class="detail-comp-item${cls}${hit}"${click}>
             <span class="icon">${isFolder ? ICONS.folder : ICONS.file}</span>
             <span class="hl-fit">${hl(label)}</span>
             ${modEventTags(mod)}
             ${heatBadgeFor(pluginId, type, name)}
-            ${about ? `<span class="comp-desc">${hl(about)}</span>` : ''}
           </div>`;
           }
           html += '</div>';
@@ -1751,6 +1786,7 @@ function syncSearchSelection() {
 function matchesSearch(p) {
   return (
     p.name.toLowerCase().includes(searchFilter) ||
+    (p.displayName || '').toLowerCase().includes(searchFilter) ||
     (p.description || '').toLowerCase().includes(searchFilter) ||
     (p.metadata?.category || '').toLowerCase().includes(searchFilter) ||
     (p.metadata?.tags || []).some((t) => t.toLowerCase().includes(searchFilter)) ||

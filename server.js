@@ -66,17 +66,21 @@ function getCachedMarketplaces() {
 }
 function invalidateCache() { _marketplaceCache = null; }
 
-// CCM_BUILTIN_PROBE_SCRIPT runs a node script in place of claude, for tests.
+// Swaps the built-in group alone: a full reload scans every marketplace on disk.
+function updateCachedBuiltins() {
+  if (!_marketplaceCache) return;
+  _marketplaceCache = [..._marketplaceCache.filter((m) => !m.isBuiltin), ...loadBuiltinMarketplace(loadRegistry())];
+}
+
+// CCM_CLAUDE_SCRIPT runs a node script in place of claude, for tests.
 const builtins = createBuiltinRegistry({
-  claudeDir: CLAUDE_DIR,
-  userEnabled: () => readJsonKey(path.join(CLAUDE_DIR, 'settings.json'), 'enabledPlugins'),
-  env: CLI_ENV,
-  cwd: os.tmpdir(),
-  command: process.env.CCM_BUILTIN_PROBE_SCRIPT
-    ? { file: process.execPath, args: [process.env.CCM_BUILTIN_PROBE_SCRIPT] }
-    : null,
-  cacheDir: process.env.CCM_BUILTIN_CACHE_DIR || null,
-  onChange: invalidateCache,
+  run: async (args) => {
+    const script = process.env.CCM_CLAUDE_SCRIPT;
+    const [cmd, prefix] = script ? ['node', [script]] : ['claude', []];
+    const opts = { timeout: 15000, cwd: os.tmpdir(), env: CLI_ENV };
+    return (await execNoShell(cmd, [...prefix, 'plugin', ...args], opts)).stdout;
+  },
+  onChange: updateCachedBuiltins,
   log: console.log,
 });
 
@@ -310,37 +314,37 @@ function loadOrgMarketplaces(registry) {
 
 const BUILTIN_MARKETPLACE = 'Built-in';
 
-// The probe lists only loaded built-ins, so a disabled one is found through its
-// enabledPlugins key. The CLI can only enable or disable a built-in, at user scope.
+// A built-in that only an interactive session has is missing from the CLI's list, so
+// it shows only when the user's enabledPlugins names it. The enabled state follows
+// settings.json, so a toggle needs no new CLI call; a lock overrules the settings.
 function loadBuiltinMarketplace(registry) {
   const names = new Set(builtins.names());
   for (const id of Object.keys(registry.userEnabled)) {
     if (isBuiltinId(id)) names.add(builtinName(id));
   }
   if (!names.size) return [];
-  const plugins = [...names].filter(isName).sort().map((name) => {
+  const plugins = [...names].filter(isName).map((name) => {
     const fullId = builtinId(name);
-    const enabled = registry.userEnabled[fullId] !== false;
+    const info = builtins.get(name);
+    const enabled = info?.locked ? info.enabled : (registry.userEnabled[fullId] ?? info?.defaultEnabled ?? true) !== false;
     return {
       name,
+      displayName: info?.displayName || name,
       fullId,
-      description: builtins.description(name),
+      description: info?.summary || '',
       version: null,
       isInstalled: true,
       isEnabled: enabled,
       isManaged: true,
       isBuiltin: true,
+      isLocked: Boolean(info?.locked),
       scopeDetails: { user: { installed: true, enabled, version: null } },
-      components: builtins.components(name) || {},
+      components: {},
       _pluginDir: null,
-      metadata: {},
+      metadata: info?.category ? { category: info.category } : {},
     };
   });
   return [{ name: BUILTIN_MARKETPLACE, source: { type: 'builtin' }, isManaged: true, isBuiltin: true, plugins }];
-}
-
-function isKnownBuiltin(pluginId) {
-  return getCachedMarketplaces().some((m) => m.isBuiltin && m.plugins.some((p) => p.fullId === pluginId));
 }
 
 function loadMarketplaces() {
@@ -751,7 +755,18 @@ app.get('/api/skill-usage', (_req, res) => {
 app.get('/api/marketplaces', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
+    if (builtins.pending()) res.setHeader('X-Builtins-Pending', '1');
     res.json(getCachedMarketplaces());
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.get('/api/builtins', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  await builtins.pending();
+  try {
+    res.json(getCachedMarketplaces().filter((m) => m.isBuiltin));
   } catch (err) {
     sendError(res, err);
   }
@@ -769,7 +784,7 @@ app.get('/api/marketplaces/:name/readme', (req, res) => {
   }
 });
 
-app.get('/api/plugins/:pluginId/components', (req, res) => {
+app.get('/api/plugins/:pluginId/components', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const pluginId = decodeURIComponent(req.params.pluginId);
   const mktData = getCachedMarketplaces();
@@ -782,6 +797,15 @@ app.get('/api/plugins/:pluginId/components', (req, res) => {
     return res.json(comps);
   }
   if (!plugin) return res.status(404).json({ error: 'Plugin not found', pluginId });
+  if (plugin.isBuiltin) {
+    if (!builtins.get(plugin.name)) return res.json({});
+    try {
+      const { description, components } = await builtins.details(plugin.name);
+      return res.json({ ...components, _description: description });
+    } catch (err) {
+      return sendError(res, err);
+    }
+  }
   // A plugin that is only listed, never fetched, has no local dir. Its declared
   // components are still the answer; the absent `_pluginDir` is what tells the client
   // there are no files to browse. A 404 here only reached the browser console.
@@ -986,7 +1010,9 @@ for (const verb of ['install', 'uninstall', 'enable', 'disable', 'update']) {
     // The CLI reports success for any <name>@builtin and writes the key.
     if (isBuiltinId(pluginId)) {
       if (verb !== 'enable' && verb !== 'disable') return res.status(400).json({ error: 'A built-in plugin can only be enabled or disabled' });
-      if (!isKnownBuiltin(pluginId)) return res.status(400).json({ error: 'Unknown built-in plugin' });
+      const builtin = findPlugin(pluginId, getCachedMarketplaces());
+      if (!builtin?.isBuiltin) return res.status(400).json({ error: 'Unknown built-in plugin' });
+      if (builtin.isLocked) return res.status(400).json({ error: 'Your organization controls this built-in plugin' });
     }
     try {
       const args = [verb, assertPluginId(pluginId)];
@@ -1033,7 +1059,7 @@ const onReady = (actual) => {
   if (process.argv.includes('--open')) {
     import('open').then(m => m.default(`http://localhost:${actual}`));
   }
-  builtins.start();
+  builtins.refresh();
 };
 
 const server = net.listenLoopback(app, PORT, onReady);

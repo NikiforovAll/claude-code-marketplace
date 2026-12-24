@@ -1,53 +1,35 @@
-// Stands in for `claude -p --input-format stream-json`. FAKE_CLAUDE_MODE: answer
-// (default) replies to a reload_plugins control request, exit quits at once, hang
-// never replies. Built-ins alpha and beta load unless --settings disables them;
-// off loads only when --settings enables it.
-const settingsArg = process.argv.indexOf('--settings');
-const enabled = settingsArg > 0 ? JSON.parse(process.argv[settingsArg + 1]).enabledPlugins || {} : {};
-const on = (name, byDefault) => enabled[`${name}@builtin`] ?? byDefault;
+// Stands in for `claude plugin list --json` and `claude plugin details <id>`.
+// FAKE_CLAUDE_DELAY holds the list back by that many ms.
+const [, , , verb, id] = process.argv;
 
-const mode = process.env.FAKE_CLAUDE_MODE || 'answer';
-if (mode === 'exit') process.exit(0);
+const builtin = (name, extra) => ({ id: `${name}@builtin`, version: 'unknown', scope: 'user', ...extra });
+const LIST = [
+  { id: 'other@market', version: '1.0.0', scope: 'user', enabled: true },
+  builtin('cc-plugin-beta', { enabled: true, defaultEnabled: true, displayName: 'Beta', summary: 'An MCP server', category: 'security' }),
+  builtin('cc-plugin-alpha', { enabled: true, defaultEnabled: true, displayName: 'Alpha', summary: 'Skills', category: 'interface' }),
+  builtin('cc-plugin-quiet', { enabled: false, defaultEnabled: false, displayName: 'Quiet', summary: 'Off by default', category: 'new-kind' }),
+  builtin('cc-plugin-locked', { enabled: true, defaultEnabled: true, displayName: 'Locked', summary: 'A policy', category: 'security', lock: 'on' }),
+  { id: 'x@y@builtin', enabled: true },
+];
 
-const BUILTINS = {
-  'cc-plugin-alpha': { byDefault: true, commands: ['alpha-skill'], agents: ['alpha-agent'], mcpServers: [] },
-  'cc-plugin-beta': { byDefault: true, commands: [], agents: [], mcpServers: ['beta-mcp'] },
-  'cc-plugin-off': { byDefault: false, commands: ['off-skill'], agents: [], mcpServers: [] },
-};
+if (verb === 'list') {
+  setTimeout(() => process.stdout.write(JSON.stringify(LIST)), Number(process.env.FAKE_CLAUDE_DELAY || 0));
+} else if (verb === 'details' && id === 'cc-plugin-alpha@builtin') {
+  process.stdout.write(`cc-plugin-alpha
+  Description: Alpha: the full text
+  Source: cc-plugin-alpha@builtin
 
-// The plugin definitions as the bundle spells them, for scanDescriptions.
-// var b4e="cc-plugin-beta";var L="Beta: an MCP server — for tests";
-// {name:"cc-plugin-alpha",description:"Alpha: a skill and an agent",isAvailable:F};
-// {name:b4e,description:L,isAvailable:G}
+Component inventory
+  Skills (2)  one, two
+  Agents (0)
+  Hooks (0)
+  MCP servers (1)  alpha-mcp
+  LSP servers (0)
 
-const DESCRIPTIONS = { 'alpha-skill': 'Does alpha things', 'alpha-agent': 'Runs alpha', help: 'Shows help' };
-const out = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
-let buf = '';
-process.stdin.on('data', (d) => {
-  buf += d;
-  const nl = buf.indexOf('\n');
-  if (nl < 0 || mode === 'hang') return;
-  const req = JSON.parse(buf.slice(0, nl));
-  const loaded = Object.entries(BUILTINS).filter(([name, b]) => on(name, b.byDefault));
-  const list = (key, shared) =>
-    [...shared, ...loaded.flatMap(([, b]) => b[key])].map((name) => ({ name, description: DESCRIPTIONS[name] }));
-  out({ type: 'system', subtype: 'hook_started' });
-  process.stdout.write('not json\n');
-  out({
-    type: 'control_response',
-    response: {
-      subtype: 'success',
-      request_id: req.request_id,
-      response: {
-        plugins: [
-          ...loaded.map(([name]) => ({ name, path: 'builtin', source: `${name}@builtin` })),
-          { name: 'other', path: '/plugins/other', source: 'other@market' },
-          { name: 'bad', path: 'builtin', source: 'x@y@builtin' },
-        ],
-        commands: list('commands', ['help', 'other:skill']),
-        agents: list('agents', ['Explore']),
-        mcpServers: list('mcpServers', ['plugin:other:mcp']),
-      },
-    },
-  });
-});
+Permissions
+  Nothing pre-approved
+`);
+} else {
+  process.stdout.write(`Plugin "${id}" not found.`);
+  process.exitCode = 1;
+}
